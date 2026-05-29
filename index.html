@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PinFlow AI — Automated Pinterest Pin Creation</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --red: #E60023;
+      --red-dark: #ad081b;
+      --red-light: #ff385c;
+      --cream: #fffaf8;
+      --dark: #111010;
+      --grey: #767676;
+      --light-grey: #f0ebe8;
+      --card: #ffffff;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--cream);
+      color: var(--dark);
+      overflow-x: hidden;
+    }
+
+    /* ── NAV ── */
+    nav {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 5vw;
+      height: 64px;
+      background: rgba(255,250,248,0.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid rgba(230,0,35,0.08);
+    }
+
+    .nav-logo {
+      font-family: 'Syne', sans-serif;
+      font-weight: 800; font-size: 1.25rem;
+      color: var(--red);
+      cursor: pointer;
+      letter-spacing: -0.5px;
+    }
+
+    .nav-links { display: flex; gap: 2rem; }
+    .nav-links a {
+      font-size: 0.875rem; font-weight: 500;
+      color: var(--grey); text-decoration: none;
+      cursor: pointer; transition: color 0.2s;
+    }
+    .nav-links a:hover { color: var(--red); }
+
+    /* ── PAGES ── */
+    .page { display: none; padding-top: 64px; min-height: 100vh; }
+    .page.active { display: block; }
+
+    /* ── HERO ── */
+    .hero {
+      position: relative;
+      padding: 7rem 5vw 5rem;
+      overflow: hidden;
+    }
+
+    .hero-bg {
+      position: absolute; inset: 0; z-index: 0;
+      background:
+        radial-gradient(ellipse 60% 50% at 80% 20%, rgba(230,0,35,0.07) 0%, transparent 70%),
+        radial-gradient(ellipse 40% 40% at 10% 80%, rgba(230,0,35,0.05) 0%, transparent 70%);
+    }
+
+    .hero-grid {
+      position: absolute; inset: 0; z-index: 0; opacity: 0.035;
+      background-image:
+        linear-gradient(var(--red) 1px, transparent 1px),
+        linear-gradient(90deg, var(--red) 1px, transparent 1px);
+      background-size: 60px 60px;
+    }
+
+    .hero-content { position: relative; z-index: 1; max-width: 780px; }
+
+    .hero-badge {
+      display: inline-flex; align-items: center; gap: 0.5rem;
+      background: rgba(230,0,35,0.08); border: 1px solid rgba(230,0,35,0.2);
+      color: var(--red); font-size: 0.8rem; font-weight: 500;
+      padding: 0.35rem 0.9rem; border-radius: 100px;
+      margin-bottom: 2rem;
+      animation: fadeUp 0.6s ease both;
+    }
+
+    .hero-badge span { width: 6px; height: 6px; background: var(--red); border-radius: 50%; animation: pulse 2s infinite; }
+
+    h1 {
+      font-family: 'Syne', sans-serif;
+      font-size: clamp(2.8rem, 6vw, 5rem);
+      font-weight: 800; line-height: 1.05;
+      letter-spacing: -2px;
+      animation: fadeUp 0.6s 0.1s ease both;
+    }
+
+    h1 em { font-style: normal; color: var(--red); }
+
+    .hero-sub {
+      margin-top: 1.5rem;
+      font-size: 1.15rem; font-weight: 300; color: #444;
+      max-width: 560px; line-height: 1.7;
+      animation: fadeUp 0.6s 0.2s ease both;
+    }
+
+    .hero-cta {
+      margin-top: 2.5rem; display: flex; gap: 1rem; flex-wrap: wrap;
+      animation: fadeUp 0.6s 0.3s ease both;
+    }
+
+    .btn-primary {
+      background: var(--red); color: #fff;
+      font-family: 'Syne', sans-serif; font-weight: 700; font-size: 0.95rem;
+      padding: 0.85rem 2rem; border-radius: 12px; border: none; cursor: pointer;
+      transition: background 0.2s, transform 0.15s;
+      text-decoration: none; display: inline-block;
+    }
+    .btn-primary:hover { background: var(--red-dark); transform: translateY(-1px); }
+
+    .btn-secondary {
+      background: transparent; color: var(--dark);
+      font-family: 'Syne', sans-serif; font-weight: 600; font-size: 0.95rem;
+      padding: 0.85rem 2rem; border-radius: 12px;
+      border: 1.5px solid rgba(0,0,0,0.15); cursor: pointer;
+      transition: border-color 0.2s, transform 0.15s;
+      text-decoration: none; display: inline-block;
+    }
+    .btn-secondary:hover { border-color: var(--red); color: var(--red); transform: translateY(-1px); }
+
+    /* ── FLOW SECTION ── */
+    .section { padding: 5rem 5vw; }
+    .section-label {
+      font-size: 0.75rem; font-weight: 600; letter-spacing: 3px;
+      text-transform: uppercase; color: var(--red); margin-bottom: 1rem;
+    }
+    .section-title {
+      font-family: 'Syne', sans-serif; font-weight: 800;
+      font-size: clamp(1.8rem, 3.5vw, 2.8rem);
+      letter-spacing: -1px; line-height: 1.15;
+      margin-bottom: 3rem;
+    }
+
+    .flow {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 1.5rem;
+    }
+
+    .flow-card {
+      background: var(--card);
+      border: 1px solid rgba(0,0,0,0.07);
+      border-radius: 16px; padding: 1.75rem;
+      position: relative; overflow: hidden;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .flow-card:hover { transform: translateY(-4px); box-shadow: 0 12px 40px rgba(230,0,35,0.1); }
+    .flow-card::before {
+      content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+      background: linear-gradient(90deg, var(--red), var(--red-light));
+    }
+
+    .flow-num {
+      font-family: 'Syne', sans-serif; font-weight: 800; font-size: 2.5rem;
+      color: rgba(230,0,35,0.1); line-height: 1; margin-bottom: 0.75rem;
+    }
+
+    .flow-card h3 {
+      font-family: 'Syne', sans-serif; font-weight: 700; font-size: 1rem;
+      margin-bottom: 0.5rem;
+    }
+
+    .flow-card p { font-size: 0.875rem; color: var(--grey); line-height: 1.6; }
+
+    /* ── FEATURES ── */
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 2rem;
+    }
+
+    .feature {
+      display: flex; gap: 1rem; align-items: flex-start;
+    }
+
+    .feature-icon {
+      width: 44px; height: 44px; border-radius: 12px;
+      background: rgba(230,0,35,0.08);
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0; font-size: 1.25rem;
+    }
+
+    .feature h3 {
+      font-family: 'Syne', sans-serif; font-weight: 700; font-size: 1rem;
+      margin-bottom: 0.35rem;
+    }
+
+    .feature p { font-size: 0.875rem; color: var(--grey); line-height: 1.6; }
+
+    /* ── STACK ── */
+    .stack-bg { background: var(--dark); color: #fff; }
+    .stack-bg .section-label { color: var(--red-light); }
+    .stack-bg .section-title { color: #fff; }
+
+    .stack-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 1rem;
+    }
+
+    .stack-item {
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 12px; padding: 1.25rem 1.5rem;
+      transition: background 0.2s;
+    }
+    .stack-item:hover { background: rgba(230,0,35,0.15); border-color: rgba(230,0,35,0.3); }
+
+    .stack-item .tag {
+      font-size: 0.7rem; font-weight: 600; letter-spacing: 2px;
+      text-transform: uppercase; color: var(--red-light); margin-bottom: 0.5rem;
+    }
+
+    .stack-item strong {
+      font-family: 'Syne', sans-serif; font-weight: 700;
+      font-size: 0.95rem; display: block; margin-bottom: 0.25rem;
+    }
+
+    .stack-item span { font-size: 0.8rem; color: rgba(255,255,255,0.45); }
+
+    /* ── FOOTER ── */
+    footer {
+      background: var(--dark); color: rgba(255,255,255,0.4);
+      padding: 2rem 5vw;
+      display: flex; justify-content: space-between; align-items: center;
+      flex-wrap: wrap; gap: 1rem;
+      font-size: 0.8rem;
+    }
+
+    footer a { color: rgba(255,255,255,0.4); text-decoration: none; cursor: pointer; transition: color 0.2s; }
+    footer a:hover { color: var(--red-light); }
+    footer .footer-links { display: flex; gap: 1.5rem; }
+
+    /* ── POLICY PAGES ── */
+    .policy-page { padding: 7rem 5vw 5rem; max-width: 760px; margin: 0 auto; }
+    .policy-page h1 {
+      font-family: 'Syne', sans-serif; font-weight: 800;
+      font-size: 2.5rem; letter-spacing: -1px; margin-bottom: 0.5rem;
+    }
+    .policy-meta { color: var(--grey); font-size: 0.875rem; margin-bottom: 3rem; padding-bottom: 2rem; border-bottom: 1px solid var(--light-grey); }
+    .policy-page h2 {
+      font-family: 'Syne', sans-serif; font-weight: 700;
+      font-size: 1.25rem; margin: 2.5rem 0 0.75rem;
+    }
+    .policy-page p { font-size: 0.95rem; color: #444; line-height: 1.8; margin-bottom: 1rem; }
+    .policy-page ul { padding-left: 1.5rem; margin-bottom: 1rem; }
+    .policy-page ul li { font-size: 0.95rem; color: #444; line-height: 1.8; margin-bottom: 0.35rem; }
+    .policy-page a { color: var(--red); }
+
+    /* ── ANIMATIONS ── */
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(24px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+
+    .divider {
+      height: 1px; background: var(--light-grey); margin: 0 5vw;
+    }
+  </style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-logo" onclick="showPage('home')">PinFlow AI</div>
+  <div class="nav-links">
+    <a onclick="showPage('home')">Home</a>
+    <a onclick="showPage('privacy')">Privacy</a>
+    <a onclick="showPage('terms')">Terms</a>
+  </div>
+</nav>
+
+<!-- ══════════════════════════════ HOME PAGE ══════════════════════════════ -->
+<div class="page active" id="page-home">
+
+  <!-- HERO -->
+  <section class="hero">
+    <div class="hero-bg"></div>
+    <div class="hero-grid"></div>
+    <div class="hero-content">
+      <div class="hero-badge"><span></span> Personal Developer Tool</div>
+      <h1>AI-Powered<br/><em>Pinterest</em><br/>Automation</h1>
+      <p class="hero-sub">
+        PinFlow AI reads your Pinterest boards, finds matching AliExpress products,
+        generates beautiful pin images with AI, and posts them automatically —
+        all from a single terminal command.
+      </p>
+      <div class="hero-cta">
+        <a href="https://github.com/samii999/pinflow" class="btn-primary" target="_blank" rel="noreferrer">View Source</a>
+        <a onclick="showPage('privacy')" class="btn-secondary">Privacy Policy</a>
+      </div>
+    </div>
+  </section>
+
+  <div class="divider"></div>
+
+  <!-- HOW IT WORKS -->
+  <section class="section">
+    <div class="section-label">How it works</div>
+    <div class="section-title">8 steps.<br/>Fully autonomous.</div>
+    <div class="flow">
+      <div class="flow-card">
+        <div class="flow-num">01</div>
+        <h3>CLI Command</h3>
+        <p>Type a plain English command in your terminal to start the agent.</p>
+      </div>
+      <div class="flow-card">
+        <div class="flow-num">02</div>
+        <h3>AI Understanding</h3>
+        <p>Groq's llama-4-scout parses your intent and breaks it into tasks.</p>
+      </div>
+      <div class="flow-card">
+        <div class="flow-num">03</div>
+        <h3>Read Your Boards</h3>
+        <p>Pinterest API fetches your boards and understands each niche.</p>
+      </div>
+      <div class="flow-card">
+        <div class="flow-num">04</div>
+        <h3>Find Products</h3>
+        <p>AliExpress API searches for matching products and affiliate links.</p>
+      </div>
+      <div class="flow-card">
+        <div class="flow-num">05</div>
+        <h3>Generate Content</h3>
+        <p>Gemini 2.5 Flash writes the perfect pin title, description and tags.</p>
+      </div>
+      <div class="flow-card">
+        <div class="flow-num">06</div>
+        <h3>Create Image</h3>
+        <p>Google Imagen 4 generates a stunning, on-brand pin image.</p>
+      </div>
+      <div class="flow-card">
+        <div class="flow-num">07</div>
+        <h3>Auto Post</h3>
+        <p>Pinterest API posts the pin with image and affiliate link to the right board.</p>
+      </div>
+      <div class="flow-card">
+        <div class="flow-num">08</div>
+        <h3>Confirm</h3>
+        <p>Agent returns the live pin URL. Done.</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="divider"></div>
+
+  <!-- FEATURES -->
+  <section class="section">
+    <div class="section-label">Features</div>
+    <div class="section-title">Everything automated.<br/>Nothing manual.</div>
+    <div class="features-grid">
+      <div class="feature">
+        <div class="feature-icon">🤖</div>
+        <div>
+          <h3>Agentic Loop</h3>
+          <p>Multi-step AI reasoning with automatic tool selection and execution.</p>
+        </div>
+      </div>
+      <div class="feature">
+        <div class="feature-icon">🎨</div>
+        <div>
+          <h3>AI Image Generation</h3>
+          <p>Beautiful pin images generated by Google Imagen 4 on demand.</p>
+        </div>
+      </div>
+      <div class="feature">
+        <div class="feature-icon">🛍️</div>
+        <div>
+          <h3>Product Matching</h3>
+          <p>Automatically finds AliExpress products that match your board niche.</p>
+        </div>
+      </div>
+      <div class="feature">
+        <div class="feature-icon">⏰</div>
+        <div>
+          <h3>Daily Scheduler</h3>
+          <p>Set it and forget it — auto-posts every day at your preferred time.</p>
+        </div>
+      </div>
+      <div class="feature">
+        <div class="feature-icon">🔗</div>
+        <div>
+          <h3>Affiliate Links</h3>
+          <p>Every pin includes a proper AliExpress affiliate tracking link.</p>
+        </div>
+      </div>
+      <div class="feature">
+        <div class="feature-icon">💸</div>
+        <div>
+          <h3>100% Free Tier</h3>
+          <p>Built entirely on free API tiers — Groq, Gemini, AliExpress, Pinterest.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- STACK -->
+  <section class="section stack-bg">
+    <div class="section-label">Tech Stack</div>
+    <div class="section-title">Built with the best<br/>free-tier AI models.</div>
+    <div class="stack-grid">
+      <div class="stack-item">
+        <div class="tag">Brain</div>
+        <strong>Groq — llama-4-scout</strong>
+        <span>Fast CLI command parsing</span>
+      </div>
+      <div class="stack-item">
+        <div class="tag">Content</div>
+        <strong>Gemini 2.5 Flash</strong>
+        <span>Pin titles, descriptions, tags</span>
+      </div>
+      <div class="stack-item">
+        <div class="tag">Images</div>
+        <strong>Google Imagen 4</strong>
+        <span>AI pin image generation</span>
+      </div>
+      <div class="stack-item">
+        <div class="tag">Products</div>
+        <strong>AliExpress API</strong>
+        <span>Product search & affiliate links</span>
+      </div>
+      <div class="stack-item">
+        <div class="tag">Platform</div>
+        <strong>Pinterest API v5</strong>
+        <span>Read boards, post pins</span>
+      </div>
+      <div class="stack-item">
+        <div class="tag">Runtime</div>
+        <strong>TypeScript + Node.js</strong>
+        <span>Type-safe CLI agent</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- FOOTER -->
+  <footer>
+    <div>© 2025 PinFlow AI. Personal developer tool.</div>
+    <div class="footer-links">
+      <a href="https://github.com/samii999/pinflow" target="_blank" rel="noreferrer">Source Code</a>
+      <a onclick="showPage('privacy')">Privacy Policy</a>
+      <a onclick="showPage('terms')">Terms of Service</a>
+      <a href="mailto:um558899@gmail.com">Contact</a>
+    </div>
+  </footer>
+</div>
+
+<!-- ══════════════════════════════ PRIVACY PAGE ══════════════════════════════ -->
+<div class="page" id="page-privacy">
+  <div class="policy-page">
+    <h1>Privacy Policy</h1>
+    <p class="policy-meta">Last updated: January 1, 2025 &nbsp;·&nbsp; PinFlow AI</p>
+
+    <h2>1. Overview</h2>
+    <p>PinFlow AI ("the App", "we", "us") is a personal developer tool that automates Pinterest pin creation using AI. This privacy policy explains how the App handles data when used solely by its developer for personal use.</p>
+
+    <h2>2. Personal Use Only</h2>
+    <p>PinFlow AI is developed and used exclusively by its creator for personal Pinterest account management. The App does not serve third-party users, does not collect user data from the public, and does not operate as a commercial service.</p>
+
+    <h2>3. Data We Access</h2>
+    <p>When the App interacts with Pinterest via the official Pinterest API, it accesses:</p>
+    <ul>
+      <li>Pinterest board names and board IDs (read-only, to determine posting destination)</li>
+      <li>Pinterest account profile information required for OAuth authentication</li>
+    </ul>
+    <p>This data is used solely to post AI-generated pins to the authenticated Pinterest account and is never stored, shared, or transmitted to any third party beyond the APIs required for the app to function (Pinterest, Google Gemini, Groq, AliExpress).</p>
+
+    <h2>4. Data We Do NOT Collect</h2>
+    <ul>
+      <li>We do not collect Pinterest passwords or session cookies</li>
+      <li>We do not store user data on any server</li>
+      <li>We do not share data with advertisers or analytics services</li>
+      <li>We do not build user profiles or track behaviour</li>
+      <li>We do not use cookies or tracking pixels on this website</li>
+    </ul>
+
+    <h2>5. Third-Party APIs Used</h2>
+    <p>The App communicates with the following APIs to perform its functions:</p>
+    <ul>
+      <li><strong>Pinterest API v5</strong> — to read boards and post pins on the authenticated account</li>
+      <li><strong>Google Gemini API</strong> — to generate pin text content and images</li>
+      <li><strong>Groq API</strong> — to process natural language commands</li>
+      <li><strong>AliExpress Affiliate API</strong> — to search and retrieve product links</li>
+    </ul>
+    <p>Each of these services has its own privacy policy. The App only sends the minimum data required for each API call.</p>
+
+    <h2>6. API Credentials</h2>
+    <p>All API keys and access tokens are stored locally in a <code>.env</code> file on the developer's own machine and are never uploaded to any server, repository, or third party.</p>
+
+    <h2>7. This Website</h2>
+    <p>This website is a static informational page hosted on Vercel. It does not use cookies, analytics, tracking scripts, or collect any visitor information whatsoever.</p>
+
+    <h2>8. Changes to This Policy</h2>
+    <p>If this policy is updated, the "Last updated" date at the top of this page will be revised. As this is a personal tool, material changes are unlikely.</p>
+
+    <h2>9. Contact</h2>
+    <p>For any questions about this privacy policy, contact: <a href="mailto:um558899@gmail.com">um558899@gmail.com</a></p>
+  </div>
+  <footer>
+    <div>© 2025 PinFlow AI. Personal developer tool.</div>
+    <div>Contact: <a href="mailto:um558899@gmail.com">um558899@gmail.com</a></div>
+    <div class="footer-links">
+      <a href="https://github.com/samii999/pinflow" target="_blank" rel="noreferrer">Source Code</a>
+      <a onclick="showPage('home')">Home</a>
+      <a onclick="showPage('terms')">Terms of Service</a>
+    </div>
+  </footer>
+</div>
+
+<!-- ══════════════════════════════ TERMS PAGE ══════════════════════════════ -->
+<div class="page" id="page-terms">
+  <div class="policy-page">
+    <h1>Terms of Service</h1>
+    <p class="policy-meta">Last updated: January 1, 2025 &nbsp;·&nbsp; PinFlow AI</p>
+
+    <h2>1. Nature of the App</h2>
+    <p>PinFlow AI is a personal developer tool created for individual use only. It is not a commercial product, SaaS platform, or public service. Access is limited to the developer who built it.</p>
+
+    <h2>2. Pinterest API Compliance</h2>
+    <p>The App uses the official Pinterest API v5 in full compliance with Pinterest's Developer Guidelines and Terms of Service. Specifically:</p>
+    <ul>
+      <li>The App authenticates users exclusively through Pinterest's official OAuth 2.0 flow</li>
+      <li>The App does not collect, store, or use Pinterest user passwords or session cookies</li>
+      <li>The App only posts content to boards owned by the authenticated account</li>
+      <li>The App does not scrape Pinterest or bypass any rate limits</li>
+      <li>The App does not use Pinterest data for any purpose beyond its stated functionality</li>
+    </ul>
+
+    <h2>3. Content Posted</h2>
+    <p>All pins posted by this App are AI-generated content created by Google Imagen 4 and Gemini. The developer is responsible for ensuring all posted content complies with Pinterest's Community Guidelines and applicable laws.</p>
+
+    <h2>4. Affiliate Links</h2>
+    <p>Pins may include AliExpress affiliate links generated through the official AliExpress Affiliate Program. These links are clearly associated with the authenticated Pinterest account and comply with AliExpress's affiliate terms.</p>
+
+    <h2>5. No Warranty</h2>
+    <p>This App is provided "as is" for personal use. No warranties are made regarding uptime, accuracy of AI-generated content, or suitability for any particular purpose.</p>
+
+    <h2>6. Limitation of Liability</h2>
+    <p>The developer is not liable for any direct or indirect damages arising from the use of this App, including but not limited to issues with API availability, content generated by AI models, or changes to third-party platform policies.</p>
+
+    <h2>7. Modifications</h2>
+    <p>These terms may be updated at any time. The "Last updated" date will reflect any changes.</p>
+
+    <h2>8. Contact</h2>
+    <p>For any questions, contact: <a href="mailto:um558899@gmail.com">um558899@gmail.com</a></p>
+  </div>
+  <footer>
+    <div>© 2025 PinFlow AI. Personal developer tool.</div>
+    <div>Contact: <a href="mailto:um558899@gmail.com">um558899@gmail.com</a></div>
+    <div class="footer-links">
+      <a href="https://github.com/samii999/pinflow" target="_blank" rel="noreferrer">Source Code</a>
+      <a onclick="showPage('home')">Home</a>
+      <a onclick="showPage('privacy')">Privacy Policy</a>
+    </div>
+  </footer>
+</div>
+
+<script>
+  function showPage(name) {
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.getElementById('page-' + name).classList.add('active');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  // Handle hash-based routing for Vercel
+  function handleRoute() {
+    const hash = window.location.hash.replace('#', '') || 'home';
+    const valid = ['home', 'privacy', 'terms'];
+    showPage(valid.includes(hash) ? hash : 'home');
+  }
+
+  window.addEventListener('hashchange', handleRoute);
+  handleRoute();
+
+  // Update nav links to use hash
+  document.querySelectorAll('[onclick^="showPage"]').forEach(el => {
+    const page = el.getAttribute('onclick').match(/'(\w+)'/)[1];
+    if (el.tagName === 'A' && !el.href.startsWith('http')) {
+      el.href = '#' + page;
+      el.removeAttribute('onclick');
+    }
+  });
+</script>
+</body>
+</html>
